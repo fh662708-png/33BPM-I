@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel 33º BPM/I</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
 :root{--bg:#0b0d12;--c:#141821;--b:#232937;--t:#e8ecf3;--m:#8b94a7;--o:#f59e0b;--r:#ef4444;--g:#22c55e;--bl:#38a0e8}
@@ -50,13 +51,14 @@ tr.cl{cursor:pointer}tr.cl:hover{background:#181d28}.mono{font-family:ui-monospa
 <script>
 const $=s=>document.querySelector(s),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const firebaseConfig={apiKey:"AIzaSyDFI1UY5QWeRvEH6kIP7tKWjv9FrUOPm_E",authDomain:"bpm-i-bcded.firebaseapp.com",databaseURL:"https://bpm-i-bcded-default-rtdb.firebaseio.com",projectId:"bpm-i-bcded",messagingSenderId:"495863746799",appId:"1:495863746799:web:d227a9fcbf239f6df3cb1a"};
-let db=null,firebaseAtivo=false;
-try{firebase.initializeApp(firebaseConfig);db=firebase.database();firebaseAtivo=true}catch(x){console.warn('Firebase indisponível; modo local.',x)}
+let db=null,auth=null,firebaseAtivo=false;
+try{firebase.initializeApp(firebaseConfig);db=firebase.database();auth=firebase.auth();firebaseAtivo=true}catch(x){console.warn('Firebase indisponível; modo local.',x)}
 const DB={g:(k,d)=>{try{return JSON.parse(localStorage.getItem('p33:'+k))??d}catch(x){return d}},
  s:(k,v)=>{localStorage.setItem('p33:'+k,JSON.stringify(v));if(firebaseAtivo&&db)db.ref('painel33/'+k).set(v).catch(()=>{})},
  add:(k,o)=>{let a=DB.g(k,[]);a=Array.isArray(a)?a:(a&&typeof a==='object'?Object.values(a):[]);a.push(o);localStorage.setItem('p33:'+k,JSON.stringify(a));if(firebaseAtivo&&db)db.ref('painel33/'+k).transaction(c=>{c=Array.isArray(c)?c:(c&&typeof c==='object'?Object.values(c):[]);c.push(o);return c}).catch(err=>console.error('Falha ao salvar '+k,err))}};
 if(firebaseAtivo)db.ref('painel33').on('value',snap=>{let d=snap.val();if(d){Object.keys(d).forEach(k=>localStorage.setItem('p33:'+k,JSON.stringify(d[k])));if(U){U.master?master():(S.tab&&!S.ed&&R())}}});
-const LOGO=document.querySelector('.lb img').src;const MASTER='master33i@'; // Senha master atualizada
+const LOGO=document.querySelector('.lb img').src;
+const MASTER_UID='dqKk1QEO10P7NaOdwFYpb7iApzb2'; // UID autorizado para o primeiro teste Master
 const hs=s=>{let a=3735928559,b=1103547991;for(let i=0;i<s.length;i++){let c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);return(a>>>0).toString(36)+s.length};
 const CIAS=['1ª Cia','2ª Cia','3ª Cia','4ª Cia','FT','EM'],ACT=['Delegada','Dejem','Serviço Operacional','CFP','Outra'],today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const QL='Quantidade de ocorrências atendidas|Quantidade de telefonemas atendidos|Efetivo empregado|Condução a órgãos policiais|Busca pessoal|Total de ocorrências de Auxílio ao Público|Partos realizados por PM|Auxílio a gestante|Condução a PS / Hospital|Atropelamentos|Vítimas em acidentes de trânsito|Acid. trâns. com vítimas|Acid. trâns. sem vítimas|Veículos autuados|Veículos recolhidos|Condutores abordados|Condutores autuados|CNH recolhidas|Condutores submetidos ao teste BAFÔMETRO|Condutores que recusaram ao teste BAFÔMETRO|Quantidade flagrantes (art. 306 CTB)|Nº de AI confeccionados (ART. 165 CTB)|Autos de infração de trânsito urbano|Autos de infração de trânsito rodoviário|Autos de infração ambiental|Incêndio|Salvamento|Resgate|Lesão corporal|Embriaguez|Desinteligências|Atos infracionais|Menores Sindicados|Homicídios dolosos (vítimas)|Tráfico de entorpecentes (exceto crack)|Tráfico de crack|Porte/Uso de entorpecentes (exceto crack)|Porte/Uso de crack|Estupros|Furto de veículos|Furto (exceto vcl)|Roubo de veículos|Roubo (exceto vcl)|Flagrante|Pessoas presas em flagrante|Procurados capturados (mandados)|Armas de fogo apreendidas|Armas brancas apreendidas|Veículos recuperados|Cocaína apreendida (em Kg)|Crack apreendido (em Kg)|Maconha apreendida (em Kg)|Outros entorpecentes (em Kg)|Disparo de revólver|Disparo de pistola|Disparo de carabina|Disparo de espingarda|Disparo de fuzil|Disparo de metralhadora|Disparo de arma com elastômero|Disparo da taser|Total de disparos de arma de fogo|Motos Vitoriadas|Carros Vitoriados|Escoltas|Simulacro de Arma de Fogo'.split('|'),rd=n=>Math.round(n*1000)/1000;
@@ -68,10 +70,20 @@ function entrar(){let re=$('#lre').value.trim(),u=DB.g('users',[]).find(x=>x.re=
 function toast(m){let t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222936;border:1px solid var(--o);padding:10px 16px;border-radius:8px;z-index:99';document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
 window.alert=toast;
 function conf(m,fn){$('#modal').innerHTML=`<div class=box><h3 style="margin-top:0">${m}</h3><div class=row><button class=ghost onclick=closeM()>Cancelar</button><button id=cok>Confirmar</button></div></div>`;$('#modal').style.display='flex';$('#cok').onclick=()=>{closeM();fn()}}
-function masterLogin(){let p=$('#mpw').value;if(p!==MASTER){$('#lerr').textContent='Senha master incorreta.';return}U={master:1,nome:'Master',tp:'MASTER'};shell()}
-function sair(){sessionStorage.removeItem('u33');location.reload()}
+async function masterLogin(){
+ const email='33bpm-i@gmail.com',password=$('#mpw').value;
+ if(!auth){$('#lerr').textContent='Firebase Authentication não carregou. Atualize a página e tente novamente.';return}
+ if(!password){$('#lerr').textContent='Digite a senha da conta Master cadastrada no Firebase.';return}
+ try{
+  const cred=await auth.signInWithEmailAndPassword(email,password);
+  if(cred.user.uid!==MASTER_UID){await auth.signOut();$('#lerr').textContent='Esta conta não está autorizada como Master.';return}
+  U={master:1,nome:'Master',tp:'MASTER',uid:cred.user.uid,email:cred.user.email};
+  sessionStorage.setItem('u33_master','1');shell();
+ }catch(err){console.error('Falha no login Master:',err);$('#lerr').textContent=err.code==='auth/invalid-credential'?'E-mail ou senha incorretos. Confira a conta criada no Firebase.':'Não foi possível autenticar no Firebase: '+(err.message||err.code)}
+}
+function sair(){sessionStorage.removeItem('u33');sessionStorage.removeItem('u33_master');if(auth)auth.signOut().finally(()=>location.reload());else location.reload()}
 function shell(){if(canSJD()){S.lcat='SJD';if(!S.lcia)S.lcia=U.cia&&U.cia!=='TODAS'?U.cia:'1Cia';localStorage.setItem('p33:sjd_ultima_categoria','SJD');localStorage.setItem('p33:sjd_ultima_cia',S.lcia)}$('#login').style.display='none';let a=$('#app');a.style.display='flex';
- if(U.master){a.innerHTML=`<aside><div class=brand><img src="${LOGO}">PAINEL 33º BPM/I<small>Acesso master</small></div><nav><a class=on>Usuários</a></nav><div class=who><button class="ghost sm" onclick=sair()>Sair</button></div></aside><main id=main></main>`;return master()}
+ if(U.master){a.innerHTML=`<aside><div class=brand><img src="${LOGO}">PAINEL 33º BPM/I<small>Acesso master — Firebase Auth</small></div><nav><a class=on>Usuários</a></nav><div class=who><button class="ghost sm" onclick=sair()>Sair</button></div></aside><main id=main></main>`;return master()}
  a.innerHTML=`<aside><div class=brand><img src="${LOGO}">PAINEL 33º BPM/I<small>Gestão operacional</small></div><nav>${TB().map(t=>`<a id=t_${t[0]} onclick="go('${t[0]}')">${t[1]}</a>`).join('')}</nav><div class=who>RE ${e(U.re)} — ${e(U.nome)}<br>${U.tp}<br><br><button class="ghost sm" onclick=pdf()>Salvar em PDF</button> <button class="ghost sm" onclick=sair()>Sair</button></div></aside><main id=main></main>`;go(TB()[0][0])}
 const LV=['Usuário','DIV.OP','CAOI/INTELIGÊNCIA','OFICIAIS'],tipoUsuario=()=>String(U&&U.tp||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase(),TIPOS_FULL=['DIV.OP','CAOI','CAOI/INTELIGENCIA','OFICIAIS','ADM','COMANDO','FULL'],adm=()=>!!U&&(!!U.master||TIPOS_FULL.includes(tipoUsuario())),sd=()=>!!U&&['SERVICO DE DIA','SJD'].includes(tipoUsuario()),fullLinks=()=>!!U&&(!!U.master||TIPOS_FULL.includes(tipoUsuario())),canSJD=()=>!!U&&(!!U.master||['DIV.OP','OFICIAIS','FULL'].includes(tipoUsuario())),TB=()=>TABS.filter(t=>t[0]==='links'||(t[0]==='viat'?true:fullLinks()||['occ','veh','qua','qts','prod'].includes(t[0])));
 function go(t){if(!TB().some(x=>x[0]==t))return;if(t!=S.tab){S.q='';S.ed=0}S.tab=t;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.id=='t_'+t));$('#main').innerHTML=V[t]()}
